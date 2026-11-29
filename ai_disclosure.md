@@ -140,3 +140,31 @@
 **Q:** Any other disclosures required by the AI policy?
 
 **A:** Some acceptance criteria describe page behavior: the confirmation text (AC 9, 10) and the slideshow/random viewer dropping a trashed picture (AC 20). pytest exercises only the server routes, so those parts need a manual browser check. **[TEAM: who did the browser check and who reviewed the tests for correctness]**
+
+---
+
+# AI Policy Summary – 2026-11-29 (Claude Code session, US-005 comments design artifact)
+
+**Q:** Which AI tools (other than Opencode) did you use?
+
+**A:** Claude Code (Anthropic's command-line coding assistant).
+
+**Q:** What model names were used?
+
+**A:** `claude-opus-5-5`.
+
+**Q:** For what purposes (code, debugging, docs, etc.)?
+
+**A:** Design documentation for US-005 (comment on a picture), in one conversational session where the student asked for and approved each step. No application code or tests were changed.
+- Recommended the design artifact. The student asked which artifact fit best and whether the project instructions required a different one; Claude Code recommended a sequence diagram plus a data model update, matching the US-001, US-002 and US-004 designs.
+- Wrote `docs/design/us-005-comment-sequence-diagram.md` from `docs/templates/sequence-diagram.md`: three ASCII diagrams (add/edit, remove, collapsed display in the random viewer and slideshow), the comment-storage decision with rejected alternatives, design rules, message tables, and traceability for AC 1–18.
+- When the student asked what was missing, it reviewed its own design and listed eight gaps. The student chose to fix the two essential ones: a deleted picture's comment staying on screen in the random viewer and slideshow (AC 18), and an unsaved comment edit carrying over to another picture (AC 9). It added rules R9 and R10, a delete step in Diagram 3, and a table of changes to existing page functions.
+- Updated `docs/design/art-reference-archive-data-model.md`: added the `comment` attribute (invariant I10), documented the US-004 `trashed` attribute that PR #3 had not added (invariant I11, plus US-004 traceability), and rewrote invariants I1, I2, I4, I5 and I9, which still described code that ADR-0001, ADR-0002 and US-004 had since changed.
+
+**Q:** Approximate proportion of AI-generated vs. human content?
+
+**A:** Both design documents are almost entirely AI-generated; the student directed scope and chose which gaps to fix. **[TEAM: any edits you made to the documents]**
+
+**Q:** Any other disclosures required by the AI policy?
+
+**A:** Open questions for the requirements owner are listed at the end of the US-005 design (whether restore should bring a comment back, whether the trash view should show it, and the wording of the trashed-picture message). ADR-0001 and ADR-0002 still say "Proposed" although the code implements them; that status is left for the team to decide. **[TEAM: who reviewed the design and how each member verified they understand it]**
