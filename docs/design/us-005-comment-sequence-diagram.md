@@ -2,7 +2,7 @@
 
 Scope: the four flows of US-005: saving a comment (add or edit) from the gallery, removing a comment from the gallery, showing a comment in the gallery, and showing a collapsed comment in the random viewer and slideshow. Requirements come from `docs/requirements/US-005-picture-comment.md` (AC 1–18 plus the edge cases listed under its assumptions).
 
-Like the US-004 diagram, this is a **design for code not yet written**. The participants that already exist (`update_picture_tags`, `delete_picture`, `get_pictures`, `get_random_picture`, `find_picture`, `is_active`, `load_data`, `save_data`, `data_lock`, `updateGalleryDisplay`, `getRandomPicture`, `loadTimerPicture`, `loadGallery`) keep their names. The new routes and page functions named here are proposals. Update this file if the implementation names them differently.
+This was written as a design before the code, and the implementation on `feature/comments` now follows it: every route and page function named below exists in `app.py` or `templates/index.html` under the same name. The implementation also adds small page helpers that the diagrams do not draw: `hasComment`, `setCommentMessage`, `renderGalleryComment` (called by `updateGalleryDisplay`), `sendCommentRequest` and `refreshAfterStaleComment` (D1 12a–16a, D2 7a–9a). Server tests: `tests/test_comments.py`. Update this file if the code changes.
 
 ## The central design decision: how a comment is stored
 

@@ -143,11 +143,11 @@
 
 ---
 
-# AI Policy Summary – 2026-11-29 (Claude Code session, US-005 comments design artifact)
+# AI Policy Summary – 2026-11-29 (Claude Code session, PM2.4 / US-005 comments)
 
 **Q:** Which AI tools (other than Opencode) did you use?
 
-**A:** Claude Code (Anthropic's command-line coding assistant).
+**A:** Claude Code (Anthropic's command-line coding assistant). It also used a web-fetch helper to read the course repository. The course asks for Opencode to be used; Claude Code was used in addition to Opencode for this work, and is disclosed here as the AI policy requires for other tools.
 
 **Q:** What model names were used?
 
@@ -155,16 +155,56 @@
 
 **Q:** For what purposes (code, debugging, docs, etc.)?
 
-**A:** Design documentation for US-005 (comment on a picture), in one conversational session where the student asked for and approved each step. No application code or tests were changed.
+**A:** Design, implementation and tests for US-005 (one comment per picture), in one conversational session where the student asked for and approved each step. The requirements (`docs/requirements/US-005-picture-comment.md`) were written by a teammate before this session and were not changed.
+
+*Interaction style and prompts.* The student worked step by step, asking a question or giving one instruction at a time and reviewing each answer before the next. In order, the student asked:
+1. Which artifact is best for designing the comments feature, before making it.
+2. Whether anything in the project instructions required a different design artifact.
+3. To make the recommended artifact and put it in the right places.
+4. What was missing from the design.
+5. What the `trashed` field is, why it was not documented before, and which gaps were essential.
+6. To fix the essential gaps and document the `trashed` field.
+7. To fix the other outdated parts of the data model.
+8. To commit the changes if they were complete.
+9. What to do after pushing before opening a pull request, and whether to open the pull request now or after implementing.
+10. To start implementing, after opening a draft pull request.
+11. Whether the implementation and tests were done, and what else PM2.4 needs.
+12. To update this AI statement to reflect the changes made, check whether it was complete, and fix what was missing.
+
+The student chose the artifact type, decided which gaps to fix and which to leave open, chose to open a draft pull request before implementing, and asked for each commit. Claude Code proposed the content; the student accepted it without rejecting a proposal. **[TEAM: note any suggestion you modified or rejected, and why]**
+
+*Advice (no files changed)*
 - Recommended the design artifact. The student asked which artifact fit best and whether the project instructions required a different one; Claude Code recommended a sequence diagram plus a data model update, matching the US-001, US-002 and US-004 designs.
-- Wrote `docs/design/us-005-comment-sequence-diagram.md` from `docs/templates/sequence-diagram.md`: three ASCII diagrams (add/edit, remove, collapsed display in the random viewer and slideshow), the comment-storage decision with rejected alternatives, design rules, message tables, and traceability for AC 1–18.
-- When the student asked what was missing, it reviewed its own design and listed eight gaps. The student chose to fix the two essential ones: a deleted picture's comment staying on screen in the random viewer and slideshow (AC 18), and an unsaved comment edit carrying over to another picture (AC 9). It added rules R9 and R10, a delete step in Diagram 3, and a table of changes to existing page functions.
-- Updated `docs/design/art-reference-archive-data-model.md`: added the `comment` attribute (invariant I10), documented the US-004 `trashed` attribute that PR #3 had not added (invariant I11, plus US-004 traceability), and rewrote invariants I1, I2, I4, I5 and I9, which still described code that ADR-0001, ADR-0002 and US-004 had since changed.
+- Explained that pushing `feature/comments` before opening a pull request was not a mistake, drafted the pull request title and description, and recommended opening it as a draft. The student opened the draft pull request.
+- Read `Projects/Project2/PM2.4.md` and the course README and summarized what PM2.4 still needs. It pointed out that the two give different due dates (December 4 and 12/9).
+
+*Design: `docs/design/us-005-comment-sequence-diagram.md` (new) — committed in `9328844`*
+- Wrote it from `docs/templates/sequence-diagram.md`: three ASCII diagrams (add/edit, remove, collapsed display in the random viewer and slideshow), the comment-storage decision with rejected alternatives, design rules, message tables, and traceability for AC 1–18.
+- When the student asked what was missing, it reviewed its own design and listed eight gaps. The student chose to fix the two essential ones: a deleted picture's comment staying on screen in the random viewer and slideshow (AC 18), and an unsaved comment edit carrying over to another picture (AC 9). It added rules R9 and R10, a delete step in Diagram 3, and a table of changes to existing page functions. The other six gaps were left open.
+- After the implementation, it updated the opening paragraph to say the design is implemented and to name the helper functions the code added.
+
+*Data model: `docs/design/art-reference-archive-data-model.md` — committed in `9328844`*
+- Added the `comment` attribute (invariant I10).
+- Documented the US-004 `trashed` attribute, which PR #3 had not added (invariant I11, plus US-004 traceability).
+- Rewrote invariants I1, I2, I4, I5 and I9, which still described code that ADR-0001, ADR-0002 and US-004 had since changed.
+
+*Code*
+- `app.py`: added `clean_comment` and the routes `PUT` and `DELETE /api/pictures/<id>/comment`. No existing route changed.
+- `templates/index.html`: added the gallery comment display, the Add/Edit/Remove Comment buttons, the comment editor with a character counter, and collapsed comments in the random viewer and slideshow. Changed `updateGalleryDisplay`, `openTagEditor`, `getRandomPicture`, `loadTimerPicture`, `deleteRandomPicture` and `deleteTimerPicture` as listed in the design's "Changes to existing page functions" table.
+
+*Tests*
+- Wrote `tests/test_comments.py` (38 tests) covering the server side of the acceptance criteria. The AI-generated note and the prompt are at the top of the file.
+- Ran the full suite (146 passed), checked the page script for syntax errors, and confirmed the page renders. It did **not** click through the page in a browser.
 
 **Q:** Approximate proportion of AI-generated vs. human content?
 
-**A:** Both design documents are almost entirely AI-generated; the student directed scope and chose which gaps to fix. **[TEAM: any edits you made to the documents]**
+**A:** The US-005 design, the data model changes, the code and the tests are almost entirely AI-generated. The student chose the artifact, decided which gaps to fix, and directed each step. The requirements were written by a teammate. **[TEAM: any edits you made to these files]**
 
 **Q:** Any other disclosures required by the AI policy?
 
-**A:** Open questions for the requirements owner are listed at the end of the US-005 design (whether restore should bring a comment back, whether the trash view should show it, and the wording of the trashed-picture message). ADR-0001 and ADR-0002 still say "Proposed" although the code implements them; that status is left for the team to decide. **[TEAM: who reviewed the design and how each member verified they understand it]**
+**A:**
+- AC 9–12 (cancel/abandon, collapse/expand) are page behavior that pytest cannot reach, and the browser-side parts of AC 1, 8, 10 and 18 were not clicked through. They need a manual browser check. **[TEAM: who did the browser check]**
+- The peer code review, standup notes, retrospective and sprint planning for PM2.4 were not written by AI. **[TEAM: who reviewed the pull request]**
+- Open questions for the requirements owner are listed at the end of the US-005 design: whether restore should bring a comment back, whether the trash view should show it, and the wording of the trashed-picture message.
+- ADR-0001 and ADR-0002 still say "Proposed" although the code implements them; that status is left for the team to decide.
+- **[TEAM: how each member verified they understand the AI-generated work]**
