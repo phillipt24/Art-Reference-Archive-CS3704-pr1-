@@ -338,6 +338,68 @@ def update_picture_tags(picture_id):
 
     return jsonify({'success': True, 'picture': picture})
 
+MAX_COMMENT_CHARS = 1000
+TRASHED_COMMENT_ERROR = 'This picture no longer exists in the gallery; it is in the trash.'
+
+def clean_comment(value):
+    """US-005: return (text, error) for a submitted comment.
+
+    Outer whitespace is trimmed before the length check; inner spaces and
+    line breaks are kept exactly (AC 4). Empty and over-limit text is
+    rejected (AC 5, 7). The comment is never passed to normalize_tags, so
+    it can never become a tag or match a filter (AC 13, 14).
+    """
+    if not isinstance(value, str):
+        return None, 'A comment must be text.'
+    text = value.strip()
+    if not text:
+        return None, 'A comment cannot be empty.'
+    if len(text) > MAX_COMMENT_CHARS:
+        return None, 'A comment cannot be longer than 1,000 characters.'
+    return text, None
+
+@app.route('/api/pictures/<int:picture_id>/comment', methods=['PUT'])
+def update_picture_comment(picture_id):
+    # US-005: Save sends the complete new text, which replaces any earlier
+    # comment (AC 2). Validation runs before the lock, as in US-002.
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({'error': 'A comment must be text.'}), 400
+    text, error = clean_comment(body.get('comment'))
+    if error:
+        return jsonify({'error': error}), 400
+
+    with data_lock:
+        data = load_data()
+        picture = find_picture(data, picture_id)
+        if not picture:
+            return jsonify({'error': 'This picture no longer exists.'}), 404  # AC 17
+        if not is_active(picture):
+            return jsonify({'error': TRASHED_COMMENT_ERROR}), 409  # AC 17
+
+        # Only this record's comment changes; tags and other records are untouched (AC 14, 15)
+        picture['comment'] = text
+        save_data(data)
+
+    return jsonify({'success': True, 'picture': picture})
+
+@app.route('/api/pictures/<int:picture_id>/comment', methods=['DELETE'])
+def delete_picture_comment(picture_id):
+    with data_lock:
+        data = load_data()
+        picture = find_picture(data, picture_id)
+        if not picture:
+            return jsonify({'error': 'This picture no longer exists.'}), 404  # AC 17
+        if not is_active(picture):
+            return jsonify({'error': TRASHED_COMMENT_ERROR}), 409  # AC 17
+
+        # Delete the key rather than storing "", so "no comment" has one shape (AC 8, 16)
+        if 'comment' in picture:
+            del picture['comment']
+            save_data(data)
+
+    return jsonify({'success': True, 'picture': picture})
+
 @app.route('/api/pictures/<int:picture_id>', methods=['DELETE'])
 def delete_picture(picture_id):
     # US-004: the existing Delete control now moves the picture to the trash.

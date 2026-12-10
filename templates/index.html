@@ -47,6 +47,11 @@
       <p id="randomPlaceholder">Click "Give Me Random Picture" to load an image.</p>
       <img id="randomImage" src="" alt="Random Reference" style="max-width: 100%; max-height: 500px; display: none; margin: 0 auto; border-radius: 4px;">
       <p id="randomImageTags" style="font-weight: bold; margin-top: 10px;"></p>
+      <!-- US-005: collapsed by default; reset for every picture (AC 11, 12) -->
+      <details id="randomComment" style="display: none; max-width: 600px; margin: 0 auto 10px; text-align: left;">
+        <summary style="cursor: pointer; font-weight: bold;">Comment</summary>
+        <p class="comment-body" style="white-space: pre-wrap; padding: 8px; background: #f1f3f5; border-radius: 4px;"></p>
+      </details>
       <button id="deleteRandomBtn" style="display: none; padding: 6px 16px; cursor: pointer;" onclick="deleteRandomPicture()">Delete This Picture</button>
     </div>
   </fieldset>
@@ -67,6 +72,11 @@
       <p id="timerPlaceholder">Slideshow is currently stopped.</p>
       <img id="timerImage" src="" alt="Slideshow Reference" style="max-width: 100%; max-height: 500px; display: none; margin: 0 auto; border-radius: 4px;">
       <p id="timerImageTags" style="font-weight: bold; margin-top: 10px;"></p>
+      <!-- US-005: collapsed by default; reset for every picture (AC 11, 12) -->
+      <details id="timerComment" style="display: none; max-width: 600px; margin: 0 auto 10px; text-align: left;">
+        <summary style="cursor: pointer; font-weight: bold;">Comment</summary>
+        <p class="comment-body" style="white-space: pre-wrap; padding: 8px; background: #f1f3f5; border-radius: 4px;"></p>
+      </details>
       <button id="deleteTimerBtn" style="display: none; padding: 6px 16px; cursor: pointer;" onclick="deleteTimerPicture()">Delete This Picture</button>
     </div>
   </fieldset>
@@ -88,9 +98,25 @@
       <div>
         <img id="galleryImage" src="" alt="Gallery Reference" style="max-width: 100%; max-height: 500px; border-radius: 4px;">
         <p id="galleryImageTags" style="font-weight: bold;"></p>
+        <!-- US-005: shown in full in the gallery, never collapsed (AC 10); textContent only -->
+        <p id="galleryComment" style="display: none; white-space: pre-wrap; text-align: left; max-width: 600px; margin: 10px auto; padding: 8px; background: #f1f3f5; border-radius: 4px;"></p>
         <button id="editGalleryTagsBtn" style="padding: 6px 16px; cursor: pointer;" onclick="openTagEditor()">Edit Tags</button>
+        <button id="addCommentBtn" style="padding: 6px 16px; cursor: pointer;" onclick="openCommentEditor()">Add Comment</button>
+        <button id="editCommentBtn" style="display: none; padding: 6px 16px; cursor: pointer;" onclick="openCommentEditor()">Edit Comment</button>
+        <button id="removeCommentBtn" style="display: none; padding: 6px 16px; cursor: pointer;" onclick="removeComment()">Remove Comment</button>
         <button id="deleteGalleryBtn" style="padding: 6px 16px; cursor: pointer;" onclick="deleteGalleryPicture()">Delete From Gallery</button>
         <p id="tagEditorMessage" style="font-weight: bold; color: #b00020;"></p>
+        <p id="commentMessage" style="font-weight: bold; color: #b00020;"></p>
+      </div>
+
+      <!-- COMMENT EDITOR (US-005) -->
+      <div id="commentEditor" style="display: none; margin-top: 10px; padding: 10px; border: 1px solid #ccc; border-radius: 4px;">
+        <label for="commentEditorInput" style="display: block; font-weight: bold; margin-bottom: 6px;">Comment</label>
+        <textarea id="commentEditorInput" rows="5" style="width: 90%; padding: 6px; font-family: inherit;"
+                  oninput="updateCommentCounter()"></textarea>
+        <div id="commentCounter" style="margin: 4px 0 10px;">0 / 1000</div>
+        <button onclick="saveComment()" style="padding: 6px 16px; cursor: pointer;">Save</button>
+        <button onclick="closeCommentEditor()" style="padding: 6px 16px; cursor: pointer;">Cancel</button>
       </div>
 
       <!-- TAG EDITOR (US-002) -->
@@ -200,6 +226,7 @@
       imgEl.style.display = "block";
       document.getElementById("deleteRandomBtn").style.display = "inline-block";
       document.getElementById("randomImageTags").innerText = "Tags: " + (picture.tags.join(", ") || "None");
+      renderViewerComment(picture, "randomComment");
     }
 
     async function deleteRandomPicture() {
@@ -207,6 +234,8 @@
       if (!currentId) return;
 
       if (confirm(TRASH_CONFIRM)) {
+        // US-005 R10: clear the comment before the request, so no branch can leave it on screen (AC 18)
+        clearViewerComment("randomComment");
         const result = await moveToTrash(currentId);
         // Stop showing the picture whether it was just trashed or already gone (AC 20)
         document.getElementById("randomImage").style.display = "none";
@@ -251,6 +280,7 @@
       imgEl.style.display = "block";
       document.getElementById("deleteTimerBtn").style.display = "inline-block";
       document.getElementById("timerImageTags").innerText = "Tags: " + (picture.tags.join(", ") || "None");
+      renderViewerComment(picture, "timerComment");
     }
 
     function startTimer() {
@@ -291,6 +321,8 @@
       if (!currentId) return;
 
       if (confirm(TRASH_CONFIRM)) {
+        // US-005 R10: loadTimerPicture() returns early when nothing is left, so clear the comment now (AC 18)
+        clearViewerComment("timerComment");
         const result = await moveToTrash(currentId);
         if (!result.ok) alert(result.error);
         // Move on to the next picture; the server no longer returns a trashed one (AC 20)
@@ -325,6 +357,9 @@
     }
 
     function updateGalleryDisplay() {
+      // US-005 R9: leaving or re-rendering a picture always discards an unsaved comment (AC 9)
+      closeCommentEditor();
+      setCommentMessage("");
       if (galleryImages.length === 0) {
         document.getElementById("galleryViewer").style.display = "none";
         return;
@@ -334,6 +369,7 @@
       const current = galleryImages[galleryIndex];
       document.getElementById("galleryImage").src = `/uploads/${current.filename}`;
       document.getElementById("galleryImageTags").innerText = "Tags: " + (current.tags.join(", ") || "None");
+      renderGalleryComment(current);
       document.getElementById("galleryCounter").innerText = `${galleryIndex + 1} / ${galleryImages.length}`;
     }
 
@@ -357,6 +393,7 @@
 
     function openTagEditor() {
       if (galleryImages.length === 0) return;
+      closeCommentEditor();  // US-005 R9: only one gallery editor open at a time
       // Collapse any duplicates already in the stored record (edge case in US-002)
       editorTags = normalizeTags(galleryImages[galleryIndex].tags.join(","));
       document.getElementById("tagEditorInput").value = "";
@@ -483,6 +520,161 @@
         updateGalleryDisplay();
         setEditorMessage("Moved to trash.");
       }
+    }
+
+    // ---------- Comments (US-005) ----------
+    // A picture has a comment exactly when its record has a "comment" key.
+    // Nothing is sent until Save or a confirmed Remove (AC 9). Comment text
+    // is always displayed with textContent, never as HTML.
+    const MAX_COMMENT_CHARS = 1000;
+
+    // Count code points, like Python's len(), so the page and server agree
+    function trimmedLength(text) {
+      return [...text.trim()].length;
+    }
+
+    function hasComment(picture) {
+      return typeof picture.comment === "string";
+    }
+
+    function setCommentMessage(text) {
+      document.getElementById("commentMessage").innerText = text;
+    }
+
+    function renderGalleryComment(picture) {
+      const shown = hasComment(picture);
+      const el = document.getElementById("galleryComment");
+      el.textContent = shown ? picture.comment : "";
+      el.style.display = shown ? "block" : "none";
+      document.getElementById("addCommentBtn").style.display = shown ? "none" : "inline-block";
+      document.getElementById("editCommentBtn").style.display = shown ? "inline-block" : "none";
+      document.getElementById("removeCommentBtn").style.display = shown ? "inline-block" : "none";
+    }
+
+    function openCommentEditor() {
+      if (galleryImages.length === 0) return;
+      closeTagEditor();  // R9: only one gallery editor open at a time
+      setEditorMessage("");
+      setCommentMessage("");
+      const input = document.getElementById("commentEditorInput");
+      input.value = galleryImages[galleryIndex].comment || "";
+      updateCommentCounter();
+      document.getElementById("commentEditor").style.display = "block";
+      input.focus();
+    }
+
+    function closeCommentEditor() {
+      document.getElementById("commentEditorInput").value = "";
+      document.getElementById("commentEditor").style.display = "none";
+    }
+
+    function updateCommentCounter() {
+      const count = trimmedLength(document.getElementById("commentEditorInput").value);
+      const counter = document.getElementById("commentCounter");
+      counter.innerText = `${count} / ${MAX_COMMENT_CHARS}`;
+      counter.style.color = count > MAX_COMMENT_CHARS ? "#b00020" : "";
+    }
+
+    // Sends a comment request. Returns {response, result}, or null if the server could not be reached.
+    async function sendCommentRequest(id, options) {
+      try {
+        const response = await fetch(`/api/pictures/${id}/comment`, options);
+        const result = await response.json().catch(() => ({}));
+        return { response, result };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // The picture was trashed or permanently deleted elsewhere: refresh, then explain (AC 17)
+    async function refreshAfterStaleComment(message) {
+      closeCommentEditor();
+      await loadGallery();
+      if (galleryImages.length === 0) {
+        alert(message);
+      } else {
+        setCommentMessage(message);
+      }
+    }
+
+    async function saveComment() {
+      const current = galleryImages[galleryIndex];
+      if (!current) return;
+
+      const text = document.getElementById("commentEditorInput").value.trim();
+      if (!text) {
+        setCommentMessage("A comment cannot be empty.");
+        return;
+      }
+      if (trimmedLength(text) > MAX_COMMENT_CHARS) {
+        setCommentMessage("A comment cannot be longer than 1,000 characters.");
+        return;
+      }
+
+      const sent = await sendCommentRequest(current.id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ comment: text })
+      });
+      if (!sent) {
+        setCommentMessage("The comment could not be saved.");
+        return;
+      }
+      const { response, result } = sent;
+      if (response.status === 404 || response.status === 409) {
+        await refreshAfterStaleComment(result.error || "This picture no longer exists.");
+        return;
+      }
+      if (!response.ok) {
+        // Editor stays open with the Owner's text
+        setCommentMessage(result.error || "The comment could not be saved.");
+        return;
+      }
+
+      galleryImages[galleryIndex] = result.picture;
+      updateGalleryDisplay();  // closes the editor and shows the saved text
+    }
+
+    async function removeComment() {
+      const current = galleryImages[galleryIndex];
+      if (!current || !hasComment(current)) return;
+      // Cancelling the confirmation sends nothing (AC 9)
+      if (!confirm("Remove this picture's comment?")) return;
+
+      const sent = await sendCommentRequest(current.id, { method: "DELETE" });
+      if (!sent) {
+        setCommentMessage("The comment could not be removed.");
+        return;
+      }
+      const { response, result } = sent;
+      if (response.status === 404 || response.status === 409) {
+        await refreshAfterStaleComment(result.error || "This picture no longer exists.");
+        return;
+      }
+      if (!response.ok) {
+        setCommentMessage(result.error || "The comment could not be removed.");
+        return;
+      }
+
+      galleryImages[galleryIndex] = result.picture;
+      updateGalleryDisplay();  // shows "Add Comment" again (AC 8)
+      setCommentMessage("Comment removed.");
+    }
+
+    // Random viewer and slideshow: collapsed for every new picture (AC 11, 12)
+    function renderViewerComment(picture, detailsId) {
+      const details = document.getElementById(detailsId);
+      details.open = false;
+      const shown = hasComment(picture);
+      details.querySelector(".comment-body").textContent = shown ? picture.comment : "";
+      details.style.display = shown ? "block" : "none";
+    }
+
+    function clearViewerComment(detailsId) {
+      const details = document.getElementById(detailsId);
+      details.open = false;
+      details.querySelector(".comment-body").textContent = "";
+      details.style.display = "none";
     }
 
     // ---------- Trash (US-004) ----------
